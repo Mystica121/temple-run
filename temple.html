@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Temple Runner</title>
+  <style>
+    body { 
+      margin: 0; 
+      overflow: hidden; 
+      font-family: 'Georgia', serif; 
+    }
+    #info {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #ffaa00;
+      background: rgba(0,0,0,0.5);
+      padding: 8px 20px;
+      border-radius: 30px;
+      border: 1px solid #ffaa00;
+      z-index: 100;
+    }
+    #score {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      color: gold;
+      font-size: 32px;
+      background: rgba(0,0,0,0.6);
+      padding: 10px 30px;
+      border-radius: 50px;
+      border: 2px solid #ffaa00;
+      z-index: 100;
+    }
+    #stats {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      color: white;
+      background: rgba(0,0,0,0.6);
+      padding: 10px 25px;
+      border-radius: 40px;
+      border-left: 3px solid #ffaa00;
+      z-index: 100;
+    }
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      color: white;
+      background: rgba(0,0,0,0.6);
+      padding: 10px 25px;
+      border-radius: 40px;
+      border: 1px solid #ffaa00;
+      z-index: 100;
+    }
+    #game-over {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      font-size: 48px;
+      background: rgba(0,0,0,0.9);
+      padding: 40px 80px;
+      border-radius: 30px;
+      border: 4px solid #ffaa00;
+      display: none;
+      text-align: center;
+      z-index: 200;
+    }
+    #game-over button {
+      margin-top: 20px;
+      padding: 15px 40px;
+      font-size: 24px;
+      background: #ffaa00;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">🏛️ TEMPLE RUNNER</div>
+  <div id="score">💰 0</div>
+  <div id="stats">⚡ SPEED: <span id="speed-display">0.8</span> | 🏃 LANE: <span id="lane-display">CENTER</span></div>
+  <div id="controls">← → MOVE • ␣ JUMP</div>
+  <div id="game-over">
+    GAME OVER
+    <span id="final-score">0</span>
+    <button onclick="location.reload()">PLAY AGAIN</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158/build/three.min.js"></script>
+
+  <script>
+    // ====================================
+    // SCENE - Original background
+    // ====================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a1420);
+    scene.fog = new THREE.FogExp2(0x0a1420, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 7, 14);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // Lighting
+    const moonLight = new THREE.DirectionalLight(0x8899aa, 1.0);
+    moonLight.position.set(-10, 30, 20);
+    moonLight.castShadow = true;
+    scene.add(moonLight);
+
+    const ambientLight = new THREE.AmbientLight(0x445566);
+    scene.add(ambientLight);
+
+    const playerLight = new THREE.PointLight(0xffaa66, 1.5, 20);
+    playerLight.castShadow = true;
+    scene.add(playerLight);
+
+    // ====================================
+    // RUNNER (human)
+    // ====================================
+    const runner = new THREE.Group();
+
+    // Body
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.6, 0.6, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x4169E1 })
+    );
+    body.position.y = 1.2;
+    body.castShadow = true;
+    runner.add(body);
+
+    // Head
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.5),
+      new THREE.MeshStandardMaterial({ color: 0xFFDBAC })
+    );
+    head.position.y = 2.2;
+    head.castShadow = true;
+    runner.add(head);
+
+    // Arms
+    const armMat = new THREE.MeshStandardMaterial({ color: 0xFFDBAC });
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.2), armMat);
+    leftArm.position.set(-0.8, 1.5, 0);
+    leftArm.rotation.z = 0.2;
+    leftArm.castShadow = true;
+    runner.add(leftArm);
+
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.2), armMat);
+    rightArm.position.set(0.8, 1.5, 0);
+    rightArm.rotation.z = -0.2;
+    rightArm.castShadow = true;
+    runner.add(rightArm);
+
+    // Legs
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x2F4F4F });
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.2), legMat);
+    leftLeg.position.set(-0.3, 0.4, 0);
+    leftLeg.castShadow = true;
+    runner.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.2), legMat);
+    rightLeg.position.set(0.3, 0.4, 0);
+    rightLeg.castShadow = true;
+    runner.add(rightLeg);
+
+    // Scarf
+    const scarf = new THREE.Mesh(
+      new THREE.BoxGeometry(0.8, 0.2, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0xFF6600 })
+    );
+    scarf.position.set(0, 1.4, 0.3);
+    scarf.castShadow = true;
+    runner.add(scarf);
+
+    runner.position.set(0, 0, 5);
+    scene.add(runner);
+
+    // ====================================
+    // OBSTACLE - Temple pillar (NOT human)
+    // ====================================
+    function createObstacle() {
+      const group = new THREE.Group();
+      
+      // Base
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.4, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0x8B4513 })
+      );
+      base.position.y = 0.2;
+      base.castShadow = true;
+      group.add(base);
+      
+      // Pillar
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 0.7, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0xCD7F32 })
+      );
+      pillar.position.y = 1.5;
+      pillar.castShadow = true;
+      group.add(pillar);
+      
+      // Top
+      const top = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 0.3, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0xB89A7A })
+      );
+      top.position.y = 2.7;
+      top.castShadow = true;
+      group.add(top);
+      
+      // Orb
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.25),
+        new THREE.MeshStandardMaterial({ color: 0xFFAA33, emissive: 0x442200 })
+      );
+      orb.position.y = 3.0;
+      orb.castShadow = true;
+      group.add(orb);
+      
+      return group;
+    }
+
+    // ====================================
+    // COIN
+    // ====================================
+    function createCoin() {
+      const group = new THREE.Group();
+      
+      const coin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.3, 0.3, 0.1, 8),
+        new THREE.MeshStandardMaterial({ color: 0xFFD700, emissive: 0x442200 })
+      );
+      coin.rotation.x = Math.PI / 2;
+      coin.castShadow = true;
+      group.add(coin);
+      
+      return group;
+    }
+
+    // ====================================
+    // GROUND SYSTEM (Original beautiful)
+    // ====================================
+    const PATH_WIDTH = 12;
+    const SEGMENT_DEPTH = 20;
+    const SEGMENT_COUNT = 8;
+    
+    const groundSegments = [];
+    const obstacles = [];
+    const coins = [];
+    
+    let score = 0;
+    let gameRunning = true;
+    let nextZ = -30;
+
+    // Stone texture
+    function createStoneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.fillStyle = '#5a4a3a';
+      ctx.fillRect(0, 0, 512, 512);
+      
+      for (let i = 0; i < 200; i++) {
+        ctx.fillStyle = `rgba(100, 80, 60, ${Math.random() * 0.3})`;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 40, 40);
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // Create ground segment
+    function createTempleSegment(zPosition) {
+      const segmentGroup = new THREE.Group();
+      
+      // Main path
+      const pathGeo = new THREE.PlaneGeometry(PATH_WIDTH, SEGMENT_DEPTH);
+      const pathMat = new THREE.MeshStandardMaterial({ 
+        map: createStoneTexture(),
+        color: 0x6b5a4a
+      });
+      const path = new THREE.Mesh(pathGeo, pathMat);
+      path.rotation.x = -Math.PI / 2;
+      path.position.y = 0;
+      path.receiveShadow = true;
+      segmentGroup.add(path);
+      
+      // Lane markers
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xffaa33 });
+      
+      const leftPoints = [new THREE.Vector3(-4, 0.05, -10), new THREE.Vector3(-4, 0.05, 10)];
+      const leftLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(leftPoints), lineMat);
+      segmentGroup.add(leftLine);
+      
+      const rightPoints = [new THREE.Vector3(4, 0.05, -10), new THREE.Vector3(4, 0.05, 10)];
+      const rightLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rightPoints), lineMat);
+      segmentGroup.add(rightLine);
+      
+      // Border stones
+      const borderMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a });
+      for (let i = -8; i < 8; i += 4) {
+        const leftStone = new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 3), borderMat);
+        leftStone.position.set(-6.5, 0.2, i);
+        leftStone.castShadow = true;
+        leftStone.receiveShadow = true;
+        segmentGroup.add(leftStone);
+        
+        const rightStone = new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 3), borderMat);
+        rightStone.position.set(6.5, 0.2, i);
+        rightStone.castShadow = true;
+        rightStone.receiveShadow = true;
+        segmentGroup.add(rightStone);
+      }
+      
+      // Add columns
+      if (zPosition % 40 === 0) {
+        const columnMat = new THREE.MeshStandardMaterial({ color: 0x8a7a6a });
+        
+        const leftCol = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 4), columnMat);
+        leftCol.position.set(-8, 2, -5);
+        leftCol.castShadow = true;
+        segmentGroup.add(leftCol);
+        
+        const rightCol = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 4), columnMat);
+        rightCol.position.set(8, 2, 5);
+        rightCol.castShadow = true;
+        segmentGroup.add(rightCol);
+      }
+      
+      // Add torches
+      if (zPosition % 30 === 0) {
+        addTorch(segmentGroup, -9, 1.5, -5);
+        addTorch(segmentGroup, 9, 1.5, 5);
+      }
+      
+      // Add obstacles (temple pillars)
+      if (gameRunning && Math.random() < 0.25) {
+        const obs = createObstacle();
+        const lane = Math.floor(Math.random() * 3) - 1;
+        obs.position.set(lane * 4, 0, Math.random() * 10 - 5);
+        segmentGroup.add(obs);
+        obstacles.push(obs);
+      }
+      
+      // Add coins
+      if (gameRunning && Math.random() < 0.35) {
+        const coin = createCoin();
+        const lane = Math.floor(Math.random() * 3) - 1;
+        coin.position.set(lane * 4, 0.5, Math.random() * 10 - 5);
+        segmentGroup.add(coin);
+        coins.push(coin);
+      }
+      
+      segmentGroup.position.z = zPosition;
+      return segmentGroup;
+    }
+
+    function addTorch(group, x, y, z) {
+      const torchGroup = new THREE.Group();
+      
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2), 
+        new THREE.MeshStandardMaterial({ color: 0x6b4a2a }));
+      handle.position.set(x, y, z);
+      handle.castShadow = true;
+      torchGroup.add(handle);
+      
+      const fire = new THREE.Mesh(new THREE.SphereGeometry(0.25),
+        new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0x442200 }));
+      fire.position.set(x, y + 1.2, z);
+      torchGroup.add(fire);
+      
+      const light = new THREE.PointLight(0xff6600, 1, 15);
+      light.position.set(x, y + 1.2, z);
+      torchGroup.add(light);
+      
+      group.add(torchGroup);
+    }
+
+    // ====================================
+    // BACKGROUND (Original beautiful)
+    // ====================================
+    // Temple ruins
+    for (let i = -100; i < 100; i += 30) {
+      if (Math.random() > 0.4) {
+        const ruin = new THREE.Mesh(
+          new THREE.BoxGeometry(3, 4 + Math.random() * 5, 3),
+          new THREE.MeshStandardMaterial({ color: 0x4a3a2a })
+        );
+        ruin.position.set(-25, 2, i);
+        ruin.castShadow = true;
+        scene.add(ruin);
+      }
+    }
+    
+    for (let i = -100; i < 100; i += 25) {
+      if (Math.random() > 0.5) {
+        const ruin = new THREE.Mesh(
+          new THREE.BoxGeometry(4, 3 + Math.random() * 6, 4),
+          new THREE.MeshStandardMaterial({ color: 0x4a3a2a })
+        );
+        ruin.position.set(25, 1.5, i);
+        ruin.castShadow = true;
+        scene.add(ruin);
+      }
+    }
+    
+    // Jungle
+    for (let i = -150; i < 50; i += 20) {
+      if (Math.random() > 0.3) {
+        const tree = new THREE.Mesh(
+          new THREE.ConeGeometry(2, 5),
+          new THREE.MeshStandardMaterial({ color: 0x2a4a2a })
+        );
+        tree.position.set(-18, 2.5, i);
+        tree.castShadow = true;
+        scene.add(tree);
+      }
+      
+      if (Math.random() > 0.3) {
+        const tree = new THREE.Mesh(
+          new THREE.ConeGeometry(2, 5),
+          new THREE.MeshStandardMaterial({ color: 0x2a4a2a })
+        );
+        tree.position.set(18, 2.5, i);
+        tree.castShadow = true;
+        scene.add(tree);
+      }
+    }
+    
+    // Particles
+    const particleGeo = new THREE.BufferGeometry();
+    const particlePositions = new Float32Array(300 * 3);
+    for (let i = 0; i < 300 * 3; i += 3) {
+      particlePositions[i] = (Math.random() - 0.5) * 200;
+      particlePositions[i+1] = Math.random() * 15;
+      particlePositions[i+2] = (Math.random() - 0.5) * 200;
+    }
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+    const particles = new THREE.Points(particleGeo, 
+      new THREE.PointsMaterial({ color: 0x88aaff, size: 0.1, transparent: true, opacity: 0.3 }));
+    scene.add(particles);
+
+    // ====================================
+    // GAME VARIABLES
+    // ====================================
+    let speed = 0.8;
+    let targetLane = 0;
+    let yVelocity = 0;
+    let gravity = -0.02;
+    let isJumping = false;
+    const lanePositions = [-4, 0, 4];
+
+    // ====================================
+    // COLLISION - Touch = Game Over
+    // ====================================
+    function checkCollision() {
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        const dx = Math.abs(runner.position.x - obs.position.x);
+        const dz = Math.abs(runner.position.z - obs.position.z);
+        const dy = runner.position.y;
+        
+        // If very close in X and Z, and on ground, GAME OVER
+        if (dx < 1.0 && dz < 1.0 && dy < 1.5) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // ====================================
+    // UPDATE
+    // ====================================
+    function update() {
+      if (!gameRunning) return;
+      
+      // Move everything
+      groundSegments.forEach(seg => seg.position.z += speed);
+      obstacles.forEach(obs => obs.position.z += speed);
+      coins.forEach(coin => coin.position.z += speed);
+      
+      // Check collision
+      if (checkCollision()) {
+        gameRunning = false;
+        document.getElementById('final-score').innerText = score;
+        document.getElementById('game-over').style.display = 'block';
+        return;
+      }
+      
+      // Collect coins
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const coin = coins[i];
+        const dx = Math.abs(runner.position.x - coin.position.x);
+        const dz = Math.abs(runner.position.z - coin.position.z);
+        const dy = Math.abs(runner.position.y - coin.position.y);
+        
+        if (dx < 0.8 && dz < 0.8 && dy < 1.0) {
+          scene.remove(coin);
+          coins.splice(i, 1);
+          score += 10;
+          document.getElementById('score').innerHTML = `💰 ${score}`;
+        }
+      }
+      
+      // Remove passed objects
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        if (obstacles[i].position.z > 20) {
+          scene.remove(obstacles[i]);
+          obstacles.splice(i, 1);
+        }
+      }
+      
+      for (let i = coins.length - 1; i >= 0; i--) {
+        if (coins[i].position.z > 20) {
+          scene.remove(coins[i]);
+          coins.splice(i, 1);
+        }
+      }
+      
+      // Recycle ground
+      const first = groundSegments[0];
+      if (first.position.z > 20) {
+        scene.remove(first);
+        groundSegments.shift();
+        
+        const last = groundSegments[groundSegments.length - 1];
+        const newSeg = createTempleSegment(last.position.z - SEGMENT_DEPTH);
+        scene.add(newSeg);
+        groundSegments.push(newSeg);
+      }
+      
+      // Player movement
+      const targetX = lanePositions[targetLane + 1];
+      runner.position.x += (targetX - runner.position.x) * 0.1;
+      
+      if (isJumping) {
+        yVelocity += gravity;
+        runner.position.y += yVelocity;
+        if (runner.position.y <= 0) {
+          runner.position.y = 0;
+          isJumping = false;
+          yVelocity = 0;
+        }
+      }
+      
+      // Running animation
+      const time = Date.now() * 0.01;
+      leftArm.rotation.x = Math.sin(time) * 0.5;
+      rightArm.rotation.x = Math.sin(time + Math.PI) * 0.5;
+      
+      playerLight.position.copy(runner.position);
+      playerLight.position.y += 2;
+    }
+
+    // ====================================
+    // CONTROLS
+    // ====================================
+    document.addEventListener("keydown", (e) => {
+      if (!gameRunning) return;
+      
+      if (e.code === "ArrowLeft") targetLane = Math.max(-1, targetLane - 1);
+      if (e.code === "ArrowRight") targetLane = Math.min(1, targetLane + 1);
+      if (e.code === "Space" && !isJumping) {
+        yVelocity = 0.5;
+        isJumping = true;
+      }
+      if (e.code === "ArrowUp") {
+        speed = Math.min(2.0, speed + 0.1);
+        document.getElementById('speed-display').innerText = speed.toFixed(1);
+      }
+      if (e.code === "ArrowDown") {
+        speed = Math.max(0.3, speed - 0.1);
+        document.getElementById('speed-display').innerText = speed.toFixed(1);
+      }
+      
+      const laneNames = ['LEFT', 'CENTER', 'RIGHT'];
+      document.getElementById('lane-display').innerText = laneNames[targetLane + 1];
+    });
+
+    // ====================================
+    // INIT
+    // ====================================
+    for (let i = 0; i < SEGMENT_COUNT; i++) {
+      const seg = createTempleSegment(-30 - i * SEGMENT_DEPTH);
+      scene.add(seg);
+      groundSegments.push(seg);
+    }
+
+    // ====================================
+    // ANIMATION
+    // ====================================
+    function animate() {
+      requestAnimationFrame(animate);
+      
+      update();
+      
+      particles.rotation.y += 0.0002;
+      
+      camera.position.x = runner.position.x;
+      camera.position.z = runner.position.z + 14;
+      camera.position.y = 7 + Math.sin(Date.now() * 0.005) * 0.2;
+      camera.lookAt(runner.position.x, 2, runner.position.z - 8);
+      
+      renderer.render(scene, camera);
+    }
+    
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+  </script>
+</body>
+</html>
