@@ -95,7 +95,7 @@
 
   <script>
     // ====================================
-    // SCENE - Original background
+    // scene original
     // ====================================
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a1420);
@@ -123,7 +123,7 @@
     scene.add(playerLight);
 
     // ====================================
-    // RUNNER (human)
+    // runner
     // ====================================
     const runner = new THREE.Group();
 
@@ -184,7 +184,7 @@
     scene.add(runner);
 
     // ====================================
-    // OBSTACLE - Temple pillar (NOT human)
+    // obstacle
     // ====================================
     function createObstacle() {
       const group = new THREE.Group();
@@ -229,7 +229,7 @@
     }
 
     // ====================================
-    // COIN
+    // coins
     // ====================================
     function createCoin() {
       const group = new THREE.Group();
@@ -246,7 +246,7 @@
     }
 
     // ====================================
-    // GROUND SYSTEM (Original beautiful)
+    // ground system good one
     // ====================================
     const PATH_WIDTH = 12;
     const SEGMENT_DEPTH = 20;
@@ -386,7 +386,7 @@
     }
 
     // ====================================
-    // BACKGROUND (Original beautiful)
+    // the background
     // ====================================
     // Temple ruins
     for (let i = -100; i < 100; i += 30) {
@@ -450,7 +450,7 @@
     scene.add(particles);
 
     // ====================================
-    // GAME VARIABLES
+    // game variables
     // ====================================
     let speed = 0.8;
     let targetLane = 0;
@@ -459,34 +459,43 @@
     let isJumping = false;
     const lanePositions = [-4, 0, 4];
 
-    // ====================================
-    // COLLISION - Touch = Game Over
-    // ====================================
-    function checkCollision() {
-      for (let i = 0; i < obstacles.length; i++) {
-        const obs = obstacles[i];
-        const dx = Math.abs(runner.position.x - obs.position.x);
-        const dz = Math.abs(runner.position.z - obs.position.z);
-        const dy = runner.position.y;
-        
-        // If very close in X and Z, and on ground, GAME OVER
-        if (dx < 1.0 && dz < 1.0 && dy < 1.5) {
-          return true;
-        }
-      }
-      return false;
-    }
+  // ====================================
+// Accurate World Collision
+// ====================================
+function checkCollision() {
 
+  // Update world matrices (important!)
+  runner.updateWorldMatrix(true, false);
+
+  const runnerBox = new THREE.Box3().setFromObject(runner);
+
+  for (let i = 0; i < obstacles.length; i++) {
+
+    const obs = obstacles[i];
+
+    obs.updateWorldMatrix(true, false);
+
+    const obstacleBox = new THREE.Box3().setFromObject(obs);
+
+    // Slightly expand obstacle box for better gameplay feel
+    obstacleBox.expandByScalar(0.2);
+
+    if (runnerBox.intersectsBox(obstacleBox)) {
+      return true;
+    }
+  }
+
+  return false;
+}
     // ====================================
-    // UPDATE
+    // update
     // ====================================
     function update() {
       if (!gameRunning) return;
       
       // Move everything
       groundSegments.forEach(seg => seg.position.z += speed);
-      obstacles.forEach(obs => obs.position.z += speed);
-      coins.forEach(coin => coin.position.z += speed);
+  
       
       // Check collision
       if (checkCollision()) {
@@ -496,21 +505,26 @@
         return;
       }
       
-      // Collect coins
-      for (let i = coins.length - 1; i >= 0; i--) {
-        const coin = coins[i];
-        const dx = Math.abs(runner.position.x - coin.position.x);
-        const dz = Math.abs(runner.position.z - coin.position.z);
-        const dy = Math.abs(runner.position.y - coin.position.y);
-        
-        if (dx < 0.8 && dz < 0.8 && dy < 1.0) {
-          scene.remove(coin);
-          coins.splice(i, 1);
-          score += 10;
-          document.getElementById('score').innerHTML = `💰 ${score}`;
-        }
-      }
-      
+      // ====================================
+// collecting coins
+// ====================================
+for (let i = coins.length - 1; i >= 0; i--) {
+
+  const runnerBox = new THREE.Box3().setFromObject(runner);
+  const coinBox = new THREE.Box3().setFromObject(coins[i]);
+
+  if (runnerBox.intersectsBox(coinBox)) {
+
+    // Remove coin from its segment
+    coins[i].parent.remove(coins[i]);
+
+    coins.splice(i, 1);
+
+    score += 10;
+
+    document.getElementById('score').innerHTML = `💰 ${score}`;
+  }
+}
       // Remove passed objects
       for (let i = obstacles.length - 1; i >= 0; i--) {
         if (obstacles[i].position.z > 20) {
